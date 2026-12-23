@@ -7,6 +7,9 @@ Each section in `sections` has `num`, `title`, `rows`, `stop`, and `stopKind` (`
 A row has `action`, `check`, `expected`, and `when`. Row IDs (3.01, 3.02) are generated in order after filtering. The final STOP or HOLD row is generated from `stop` (ID nn.99).
 Never invent versions, commands, ports, or durations. Write `VERIFY in Cisco docs` instead.
 
+## Step owners
+The form shows one owner box per section. The name fills every row in that section, including the STOP or HOLD row. A section with `ownerFrom` gets no box and uses that form input instead (Rollback uses `rollbackOwner`). A row with its own `owner` keeps it.
+
 ## Placeholders and tokens
 Placeholders are written like `<Window>` and render red. `tokens` maps a placeholder to a key in the form inputs (for example `<Window>` to `window`). If that input is filled in, the placeholder is replaced with the value. Otherwise it stays red. Placeholders not in `tokens` (for example `<Freeze Start>`) always stay red.
 

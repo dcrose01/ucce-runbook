@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "UCCE Upgrade Runbook",
   "upgradeTypes": [
     {
@@ -1142,6 +1142,7 @@
     {
       "num": 10,
       "title": "Rollback",
+      "ownerFrom": "rollbackOwner",
       "when": null,
       "rows": [
         {
