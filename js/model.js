@@ -179,12 +179,14 @@
       if (sec.when && !matches(sec.when, ctx)) return;
       var rows = [];
       var n = 0;
+      // One owner per phase. A section with ownerFrom reuses that form input.
+      var phaseOwner = str(sec.ownerFrom ? inputs[sec.ownerFrom] : (inputs.owners || {})[sec.num]) || "<Owner>";
       arr(sec.rows).forEach(function (r) {
         if (!matches(r.when, ctx)) return;
         n++;
         rows.push({
           id: sec.num + "." + pad2(n),
-          owner: sub(r.owner || "<Owner>"),
+          owner: r.owner ? sub(r.owner) : phaseOwner,
           action: sub(r.action || ""),
           check: sub(r.check || ""),
           expected: sub(r.expected || "")
@@ -194,7 +196,7 @@
       if (sec.stop) {
         rows.push({
           id: sec.num + ".99",
-          owner: "<Owner>",
+          owner: phaseOwner,
           action: sub(sec.stop),
           check: "",
           expected: "",

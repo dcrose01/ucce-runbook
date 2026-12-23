@@ -82,6 +82,23 @@
       c.appendChild(box);
     });
   }
+  function buildOwners(sections) {
+    var c = $('owners');
+    c.textContent = '';
+    sections.forEach(function (s) {
+      if (s.ownerFrom) return;
+      var id = 'owner-' + s.num;
+      var f = el('div', { 'class': 'field' });
+      f.appendChild(el('label', { 'for': id }, s.num + '. ' + s.title));
+      f.appendChild(el('input', { id: id, type: 'text', 'data-owner': String(s.num) }));
+      c.appendChild(f);
+    });
+  }
+  function ownerValues() {
+    var o = {};
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-owner]'), function (i) { o[i.getAttribute('data-owner')] = i.value.trim(); });
+    return o;
+  }
   function syncComponentBoxes() {
     var boxes = document.querySelectorAll('input[name="components"]');
     var checked = document.querySelectorAll('input[name="components"]:checked');
@@ -168,6 +185,7 @@
   function gatherInputs() {
     var inp = {};
     TEXT_IDS.forEach(function (id) { inp[id] = $(id).value.trim(); });
+    inp.owners = ownerValues();
     inp.sideALabel = inp.sideASite;
     inp.sideBLabel = inp.sideBSite;
     inp.upgradeType = radioValue('upgradeType');
@@ -200,6 +218,7 @@
       integrations: checkedValues('integrations'), outputFormat: radioValue('outputFormat'),
       serverMode: radioValue('serverMode'), servers: servers };
     TEXT_IDS.forEach(function (id) { st.text[id] = $(id).value; });
+    st.owners = ownerValues();
     storeSet(JSON.stringify(st));
   }
   function scheduleSave() {
@@ -213,6 +232,7 @@
     try { st = JSON.parse(raw); } catch (e) { return false; }
     if (!st || st.v !== 1) return false;
     TEXT_IDS.forEach(function (id) { if (st.text && typeof st.text[id] === 'string') $(id).value = st.text[id]; });
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-owner]'), function (i) { var v = (st.owners || {})[i.getAttribute('data-owner')]; if (typeof v === 'string') i.value = v; });
     var r = st.upgradeType && document.querySelector('input[name="upgradeType"][value="' + st.upgradeType + '"]');
     if (r) r.checked = true;
     setChecked('components', st.components || []);
@@ -720,6 +740,7 @@
       buildComponents(d.components || []);
       buildChoices('integrations', d.integrations || [], 'checkbox', 'integrations', false);
       if (d.title) { /* page title stays as specified */ }
+      buildOwners(d.sections || []);
       $('generate').disabled = false;
       restoreState();
       renderOpen();
