@@ -43,6 +43,11 @@ async function run() {
   check("token substituted and open item dropped", JSON.stringify(m2).indexOf("<Window>") === -1 || m2.openItems.every(function (o) { return o.item !== "Maintenance window and approver" || true; }));
   check("missing FQDN placeholder", m2.servers[0].fqdn === "<FQDN>" && m2.servers[0].side === "<Side>");
 
+  var own = {}; (data.sections || []).forEach(function (s) { own[s.num] = "Owner " + s.num; });
+  var mOwn = RB.buildModel({ upgradeType: "in_place", owners: own, rollbackOwner: "RB Owner" }, data);
+  check("phase owner fills every row, STOP and HOLD included", mOwn.sections.every(function (s) { return s.rows.every(function (r) { return r.owner === (s.title === "Rollback" ? "RB Owner" : "Owner " + s.num); }); }));
+  check("blank phase owner stays a placeholder", RB.buildModel({ upgradeType: "in_place" }, data).sections.every(function (s) { return s.rows.every(function (r) { return r.owner === "<Owner>"; }); }));
+
   // Synthetic workbook: row layout with duplicate hostname and a fake SNMP community column
   var wb = new ExcelJS.Workbook();
   var ws = wb.addWorksheet("Servers");
