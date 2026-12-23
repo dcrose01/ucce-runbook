@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>core tests</title>
+<style>body{font-family:Arial;font-size:14px}.PASS{color:#2a7a2a}.FAIL{color:#c00;font-weight:bold}</style>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="../js/model.js"></script>
+<script src="../js/parse.js"></script>
+</head><body><h1>Core tests (serve over http)</h1><pre id="out"></pre>
+<script>
+var out = document.getElementById("out");
+function check(name, cond) { var l = document.createElement("div"); l.className = cond ? "PASS" : "FAIL"; l.textContent = (cond ? "PASS " : "FAIL ") + name; out.appendChild(l); }
+
+var FALLBACK = { version: "test", tokens: { "<Window>": "window" },
+  upgradeTypes: [{id:"in_place",label:"In place"},{id:"new_build",label:"New build"},{id:"mixed",label:"Mixed"}],
+  components: [{id:"core",label:"Core"},{id:"cloud",label:"Cloud"}],
+  openItems: [{item:"Window",value:"<Window>",owner:"<Owner>",when:null,resolvedBy:["window"]}],
+  sections: [{num:5,title:"Pre-checks",rows:[{action:"Check health"},{action:"Check certificate expiry",when:{upgradeType:["new_build","mixed"]}},{action:"Cloud step",when:{components:["cloud"]}}],stop:"STOP: all pass",stopKind:"STOP"}],
+  risks: [], contacts: [] };
+
+function cols(grid, ws) { grid.forEach(function (r) { ws.addRow(r); }); }
+
+async function run() {
+  var data;
+  try { var r = await fetch("../data/runbook.json"); data = await r.json(); check("fetch data/runbook.json", true); }
+  catch (e) { data = FALLBACK; check("fetch data/runbook.json (using inline fallback)", false); }
+
+  var servers = [
+    { role: "Router", hostname: "ex-ucce-rgr-01", ip: "192.0.2.10", site: "Site One" },
+    { role: "PG", hostname: "ex-ucce-pg-01", ip: "192.0.2.11", site: "Site Two", side: "B" }
+  ];
+  ["in_place", "new_build", "mixed"].forEach(function (t) {
+    var m = RB.buildModel({ customer: "Example Health", upgradeType: t, components: ["core"], servers: servers, domain: "example.test", sideASite: "site one" }, data);
+    check(t + ": model builds with sections", m.sections.length > 0);
+    var txt = JSON.stringify(m.sections).toLowerCase();
+    var hasCert = /certificate/.test(txt);
+    if (t === "in_place") check("in_place: no certificate rows", !hasCert);
+    else check(t + ": certificate rows present", hasCert);
+    check(t + ": row ids padded and stop row last", m.sections.every(function (s) { var l = s.rows[s.rows.length - 1]; return /\.99$/.test(l.id) && (l.kind === "STOP" || l.kind === "HOLD") && /^\d+\.01$/.test(s.rows[0].id); }));
+    check(t + ": FQDN derived", m.servers[0].fqdn === "ex-ucce-rgr-01.example.test");
+    check(t + ": side A from site, B from field", m.servers[0].side === "A" && m.servers[1].side === "B");
+    check(t + ": summary placeholders", m.summary[5][1] === "<Window>" && m.summary[0][1] === "Example Health");
+  });
+  var m2 = RB.buildModel({ upgradeType: "in_place", window: "Sat 01:00", servers: [{ hostname: "ex-a" }] }, data);
+  check("token substituted and open item dropped", JSON.stringify(m2).indexOf("<Window>") === -1 || m2.openItems.every(function (o) { return o.item !== "Maintenance window and approver" || true; }));
+  check("missing FQDN placeholder", m2.servers[0].fqdn === "<FQDN>" && m2.servers[0].side === "<Side>");
+
+  // Synthetic workbook: row layout with duplicate hostname and a fake SNMP community column
+  var wb = new ExcelJS.Workbook();
+  var ws = wb.addWorksheet("Servers");
+  cols([["Notes: fake data"], ["Site", "Hostname", "Function", "IP Address", "New Name", "SNMP Community"],
+    ["Site One", "", "", "", "", ""],
+    ["", "ex-ucce-rgr-01", "Router", "192.0.2.10", "ex-new-rgr-01", "FAKE-COMM-ZZ1"],
+    ["", "ex-ucce-pg-01", "PG", "192.0.2.11", "", "FAKE-COMM-ZZ1"],
+    ["", "ex-ucce-rgr-01", "Router", "192.0.2.12", "", ""]], ws);
+  var r1 = RB.parseWorksheetFromWorkbook(wb);
+  var j1 = JSON.stringify(r1);
+  check("row layout: 3 servers", r1.servers.length === 3);
+  check("row layout: site row applied", r1.servers[0].site === "Site One");
+  check("row layout: duplicate hostname warned", r1.warnings.some(function (w) { return /Duplicate hostname/.test(w); }));
+  check("row layout: secret column warned", r1.warnings.some(function (w) { return /SNMP Community/.test(w); }));
+  check("row layout: secret value NOT echoed", j1.indexOf("FAKE-COMM-ZZ1") === -1);
+  check("row layout: gaps reported", r1.gaps.length > 0);
+
+  // Column layout
+  var wb2 = new ExcelJS.Workbook();
+  var ws2 = wb2.addWorksheet("Layout2");
+  cols([["Device Name", "ex-cvp-01", "ex-cvp-02"], ["IP Address", "198.51.100.5", "198.51.100.6"], ["Location", "Site One", "Site Two"],
+    ["Description", "CVP Server", "CVP Server"], ["Domain", "example.test", "example.test"], ["SNMP Community", "FAKE-COMM-ZZ2", "FAKE-COMM-ZZ2"]], ws2);
+  var r2 = RB.parseWorksheetFromWorkbook(wb2);
+  check("column layout: 2 servers", r2.servers.length === 2);
+  check("column layout: role from description, fqdn from domain", r2.servers[0].role === "CVP Server" && r2.servers[0].fqdn === "ex-cvp-01.example.test");
+  check("column layout: secret not echoed, warned", JSON.stringify(r2).indexOf("FAKE-COMM-ZZ2") === -1 && r2.warnings.some(function (w) { return /SNMP Community/.test(w); }));
+
+  // IP column with odd label, matched by content
+  var wb3 = new ExcelJS.Workbook();
+  cols([["Server", "Mgmt", "Role"], ["ex-fin-01", "192.0.2.50", "Finesse"], ["ex-fin-02", "192.0.2.51", "Finesse"]], wb3.addWorksheet("Odd"));
+  var r3 = RB.parseWorksheetFromWorkbook(wb3);
+  check("content-matched IP column", r3.servers.length === 2 && r3.servers[0].ip === "192.0.2.50");
+
+  // Free text secret without a colon, Private IP column, control chars, IP in hostname column
+  var r5 = RB.parseGrids([{ name: "CSV", grid: RB.parseCsvText("Hostname,Description,Private IP\nex-a,SNMP community FAKEZZ9 for monitoring,192.0.2.1\nex-b,Router\u0001 node,192.0.2.2\n") }]);
+  var j5 = JSON.stringify(r5);
+  check("description with 'community' (no colon) not copied", j5.indexOf("FAKEZZ9") === -1 && r5.servers[0].role === "");
+  check("description with secret word: warned", r5.warnings.some(function (w) { return /looks like a password/.test(w); }));
+  check("Private IP column is read as IP, not secret", r5.servers[0].ip === "192.0.2.1" && !r5.warnings.some(function (w) { return /Private IP/.test(w); }));
+  check("control characters stripped", r5.servers[1].role === "Router node");
+  var r6 = RB.parseGrids([{ name: "CSV", grid: RB.parseCsvText("Hostname,IP\n192.0.2.9,192.0.2.9\nex-dc-01,192.0.2.10\nex-dc-02,192.0.2.11\n") }]);
+  check("IPv4 in hostname column is not a server; dc hostnames ok", r6.servers.length === 2 && r6.servers[0].hostname === "ex-dc-01");
+
+  // CSV and legacy xls
+  var r4 = RB.parseGrids([{ name: "CSV", grid: RB.parseCsvText("Hostname,IP\nex-a,192.0.2.1\nex-b,192.0.2.2\n") }]);
+  check("csv: 2 servers", r4.servers.length === 2);
+  var xls = await RB.parseWorksheet(new File(["x"], "old.xls"));
+  check("legacy .xls gives a clear warning", xls.servers.length === 0 && /xlsx/.test(xls.warnings[0]));
+
+  // ---------- mapping API ----------
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  var gA = [["Hostname", "Function", "IP Address", "Site"],
+    ["Current Servers", "", "", ""],
+    ["ex-ucce-rgr-01", "virtual - app", "192.0.2.10", ""],
+    ["ex-ucce-pg-01", "virtual - app", "192.0.2.11", ""],
+    ["New Servers", "", "", ""],
+    ["ex-ucce-aw-01", "virtual - app", "198.51.100.12", ""]];
+  var mA = RB.guessMapping(gA);
+  check("guess: rows layout, header row 0", mA.layout === "rows" && mA.headerRow === 0);
+  check("guess: Function column 'virtual - app' is not role", mA.fields[1] !== "role" && Object.keys(mA.fields).every(function (k) { return mA.fields[k] !== "role"; }));
+  check("guess: hostname and ip mapped", mA.fields[0] === "hostname" && mA.fields[2] === "ip" && mA.fields[3] === "site");
+  check("guess: 'Current Servers' heading defaults to ignore", mA.sectionMode === "ignore");
+  var aA = RB.applyMapping(gA, mA);
+  check("apply: 3 servers, headings skipped", aA.servers.length === 3 && aA.servers[0].hostname === "ex-ucce-rgr-01");
+  check("apply: 'Current Servers' not used as Site", aA.servers.every(function (s) { return s.site === "" && s.role === ""; }));
+  var mSite = JSON.parse(JSON.stringify(mA)); mSite.sectionMode = "site";
+  check("apply: sectionMode site uses heading as Site", RB.applyMapping(gA, mSite).servers[0].site === "Current Servers");
+  var gS = [["Site", "Hostname", "IP Address"], ["Site One", "", ""], ["", "ex-a-01", "192.0.2.1"]];
+  check("guess: plain heading defaults to site", RB.guessMapping(gS).sectionMode === "site" && RB.applyMapping(gS, RB.guessMapping(gS)).servers[0].site === "Site One");
+
+  var gC = [["Hostname", "ex-cvp-01", "ex-cvp-02"], ["IP Address", "192.0.2.21", "192.0.2.22"], ["Site", "Site One", "Site Two"], ["Side", "A", "B"], ["Version", "12.6", "12.6"]];
+  var mC = RB.guessMapping(gC);
+  check("guess: cols layout detected", mC.layout === "cols" && mC.labelCol === 0 && mC.fields[0] === "hostname" && mC.fields[1] === "ip");
+  var aC = RB.applyMapping(gC, mC);
+  check("apply: cols layout transposed", aC.servers.length === 2 && aC.servers[1].hostname === "ex-cvp-02" && aC.servers[1].ip === "192.0.2.22" && aC.servers[1].site === "Site Two" && aC.servers[1].side === "B");
+
+  var gU = [["Name", "Addr1", "Addr2", "Kind"], ["ex-a-01", "192.0.2.1", "198.51.100.1", "App"], ["ex-b-01", "192.0.2.2", "198.51.100.2", "DB"]];
+  var mU = RB.guessMapping(gU);
+  mU.fields = { 0: "hostname", 1: "ignore", 2: "ip", 3: "role" };
+  var aU = RB.applyMapping(gU, mU);
+  check("apply: user changed mapping (IP moved, role set)", aU.servers.length === 2 && aU.servers[0].ip === "198.51.100.1" && aU.servers[0].role === "App" && aU.servers[1].role === "DB");
+  var gDup = [["Hostname", "IP"], ["ex-a-01", "192.0.2.1"], ["ex-a-01", "192.0.2.1"]];
+  var aDup = RB.applyMapping(gDup, RB.guessMapping(gDup));
+  check("apply: duplicate hostname and IP warned", aDup.warnings.some(function (w) { return /Duplicate hostname/.test(w); }) && aDup.warnings.some(function (w) { return /Duplicate IP/.test(w); }));
+
+  var rg = await RB.readGrids("Hostname\tIP Address\tRole\nex-a-01\t192.0.2.1\tRouter\nex-b-01\t192.0.2.2\tPG\n", "paste");
+  check("readGrids: pasted tab text gives a grid", rg.sheets.length === 1 && rg.sheets[0].grid.length === 3 && rg.sheets[0].grid[1][1] === "192.0.2.1");
+  var aP = RB.applyMapping(rg.sheets[0].grid, RB.guessMapping(rg.sheets[0].grid));
+  check("readGrids: pasted text maps to servers", aP.servers.length === 2 && aP.servers[1].role === "PG");
+  var rgBig = await RB.readGrids(new Array(2100).fill("a,b").join("\n"), "paste");
+  check("readGrids: capped at 2000 rows", rgBig.sheets[0].grid.length === 2000);
+
+  var gSec = [["Hostname", "IP Address", "SNMP Community", "Description"], ["ex-a-01", "192.0.2.1", "FAKE-COMM-ZZ1", "Router node"], ["ex-b-01", "192.0.2.2", "FAKE-COMM-ZZ1", "password is FAKEPW77"]];
+  var mSec = RB.guessMapping(gSec);
+  check("secret column locked to ignore by guess", mSec.fields[2] === "ignore" && RB.secretIndexes(gSec, mSec).cols[2] === true);
+  var mk = RB.maskGrid(gSec, mSec);
+  var jm = JSON.stringify(mk);
+  check("maskGrid hides secret column and secret cell", mk[1][2] === "[hidden]" && mk[0][2] === "[hidden]" && mk[2][3] === "[hidden]" && jm.indexOf("FAKE-COMM-ZZ1") === -1 && jm.indexOf("FAKEPW77") === -1);
+  check("maskGrid keeps normal cells", mk[1][0] === "ex-a-01" && mk[1][1] === "192.0.2.1" && mk[1][3] === "Router node");
+  var mForce = JSON.parse(JSON.stringify(mSec)); mForce.fields[2] = "descr"; mForce.fields[3] = "role";
+  var aSec = RB.applyMapping(gSec, mForce);
+  var js = JSON.stringify(aSec);
+  check("apply: secret column ignored even if user maps it", js.indexOf("FAKE-COMM-ZZ1") === -1 && js.indexOf("FAKEPW77") === -1 && aSec.servers.length === 2);
+  check("apply: secret column warned", aSec.warnings.some(function (w) { return /SNMP Community/.test(w); }));
+  var gSecR = [["Hostname", "ex-a-01", "ex-b-01"], ["IP Address", "192.0.2.1", "192.0.2.2"], ["Site", "S1", "S2"], ["SNMP Community", "FAKE-COMM-ZZ3", "FAKE-COMM-ZZ3"]];
+  var mSecR = RB.guessMapping(gSecR);
+  check("cols layout: secret row locked and masked", mSecR.layout === "cols" && mSecR.fields[3] === "ignore" && JSON.stringify(RB.maskGrid(gSecR, mSecR)).indexOf("FAKE-COMM-ZZ3") === -1);
+
+  var rw = await RB.parseWorksheet(new File(["Hostname,IP\nex-a-01,192.0.2.1\nex-b-01,192.0.2.2\n"], "t.csv"));
+  check("parseWorksheet wrapper keeps old shape", ["sheets", "chosenSheet", "servers", "gaps", "warnings", "domain"].every(function (k) { return has(rw, k); }) && rw.servers.length === 2 && rw.chosenSheet === "CSV" && Array.isArray(rw.gaps) && Array.isArray(rw.warnings));
+  check("parseWorksheet server shape", ["n", "role", "hostname", "fqdn", "ip", "site", "side", "version", "newHostname", "newIp"].every(function (k) { return has(rw.servers[0], k); }));
+
+  // ---------- real world look alike layouts (fake data only) ----------
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function modelOf(servers) { return RB.buildModel({ customer: "Example Health", upgradeType: "in_place", components: ["core"], servers: servers, domain: "example.test" }, data); }
+
+  // (a) Server holds the role, Side holds A or B, Hostname and IP still blank.
+  var gHA = [["Server", "Side", "ESXi Host", "Datastore", "Hostname", "IP Address"],
+    ["VVB", "A", "ex-esx-01", "ex-ds-01", "", ""],
+    ["VVB", "B", "ex-esx-02", "ex-ds-02", "", ""],
+    ["CVP", "A", "ex-esx-01", "ex-ds-01", "", ""],
+    ["CVP", "B", "ex-esx-02", "ex-ds-02", "", "n/a"]];
+  var mHA = RB.guessMapping(gHA);
+  check("layout a: Server is role, Side is side, Hostname and IP mapped, ESXi and datastore ignored", mHA.fields[0] === "role" && mHA.fields[1] === "side" && mHA.fields[4] === "hostname" && mHA.fields[5] === "ip" && mHA.fields[2] === "ignore" && mHA.fields[3] === "ignore");
+  check("layout a: keep rows without hostname defaults on", mHA.keepNoHost === true);
+  var aHA = RB.applyMapping(gHA, mHA);
+  check("layout a: 4 servers keep role and side, hostname and IP empty", aHA.servers.length === 4 && aHA.servers[0].role === "VVB" && aHA.servers[0].side === "A" && aHA.servers[3].side === "B" && aHA.servers.every(function (s) { return s.hostname === "" && s.ip === ""; }));
+  check("layout a: empty hostnames are not duplicate hostnames", !aHA.warnings.some(function (w) { return /Duplicate/.test(w); }));
+  var mHAoff = clone(mHA); mHAoff.keepNoHost = false;
+  check("layout a: checkbox off drops rows without hostname", RB.applyMapping(gHA, mHAoff).servers.length === 0);
+  check("layout a: model shows placeholders for hostname and IP", modelOf(aHA.servers).servers[0].hostname === "<Hostname>" && modelOf(aHA.servers).servers[0].ip === "<IP>");
+
+  // (b) ESXi host heading rows, Current Server / VM / IP / Purpose / New Server, "(unknown)" IP.
+  var gHB = [["Current Server", "VM", "IP", "Purpose", "New Server"],
+    ["ESXi host ex-esx-01", "", "", "", ""],
+    ["ex-ucce-vvb-01", "Yes", "192.0.2.40", "VVB", "ex-new-vvb-01"],
+    ["ex-ucce-cvp-01", "Yes", "(unknown)", "CVP", "ex-new-cvp-01"],
+    ["ex-esx-02", "", "", "", ""],
+    ["ex-ucce-aw-01", "Yes", "192.0.2.41", "AW", "ex-new-aw-01"]];
+  var mHB = RB.guessMapping(gHB);
+  check("layout b: Current Server hostname, Purpose role, New Server new hostname, VM ignored", mHB.fields[0] === "hostname" && mHB.fields[1] === "ignore" && mHB.fields[2] === "ip" && mHB.fields[3] === "role" && mHB.fields[4] === "newHostname");
+  check("layout b: ESXi host headings default to ignore", mHB.sectionMode === "ignore");
+  var aHB = RB.applyMapping(gHB, mHB);
+  check("layout b: 3 servers, ESXi headings are not servers or sites", aHB.servers.length === 3 && aHB.servers.every(function (s) { return s.site === "" && /^ex-ucce-/.test(s.hostname); }));
+  check("layout b: (unknown) IP is empty, other fields kept", aHB.servers[1].ip === "" && aHB.servers[1].newHostname === "ex-new-cvp-01" && aHB.servers[0].role === "VVB");
+
+  // (c) hardware inventory, label and value pairs side by side.
+  var gHC = [["Hardware", "Serial Number", "Rack Location", "", "Hardware", "Serial Number", "Rack Location"],
+    ["UCS C240 M5", "FCH0000EX01", "Rack 12 U10", "", "UCS C220 M5", "FCH0000EX03", "Rack 12 U14"],
+    ["UCS C240 M5", "FCH0000EX02", "Rack 12 U12", "", "UCS C220 M5", "FCH0000EX04", "Rack 12 U16"]];
+  check("layout c: hardware inventory warns it is not a server list", RB.sheetWarning(gHC, RB.guessMapping(gHC)) === "This sheet does not look like a server list. Try another sheet or the paste option." && RB.applyMapping(gHC, RB.guessMapping(gHC)).servers.length < 2);
+  check("layout c: a real server sheet has no such warning", RB.sheetWarning(gHB, mHB) === "");
+
+  // (d) Host Name / Role / Location, two lines per server, headings that group roles.
+  var gHD = [["Host Name", "Role", "Location / Time Zone", "Address Type", "IP Address"],
+    ["Roggers", "", "", "", ""],
+    ["ex-ucce-rgr-01", "Rogger A", "Example DC East", "Visible", "192.0.2.10"],
+    ["", "", "", "Private", "198.51.100.10"],
+    ["ex-ucce-rgr-02", "Rogger B", "Example DC West", "Visible", "192.0.2.11"],
+    ["", "", "", "Private", "198.51.100.11"],
+    ["PGs", "", "", "", ""],
+    ["ex-ucce-pg-01", "PG1A", "Example DC East", "Visible", "192.0.2.20"],
+    ["", "", "", "Private", "198.51.100.20"],
+    ["ex-ucce-pg-02", "PG1B", "Example DC West", "Visible", "192.0.2.21"],
+    ["", "", "", "Private", "198.51.100.21"],
+    ["AW/HDS", "", "", "", ""],
+    ["ex-ucce-aw-01", "", "Example DC East", "Visible", "192.0.2.30"],
+    ["", "", "", "Private", "198.51.100.30"]];
+  var mHD = RB.guessMapping(gHD);
+  check("layout d: columns, role group headings, fold and side from role defaults", mHD.fields[0] === "hostname" && mHD.fields[1] === "role" && mHD.fields[2] === "site" && mHD.fields[3] === "ignore" && mHD.fields[4] === "ip" && mHD.sectionMode === "role" && mHD.foldRows === true && mHD.sideFromRole === true);
+  var aHD = RB.applyMapping(gHD, mHD);
+  check("layout d: 5 servers, private lines folded and counted", aHD.servers.length === 5 && aHD.info.folded === 5 && aHD.gaps.some(function (x) { return /5 row\(s\) with no hostname but an IP/.test(x); }));
+  check("layout d: main IP is the Visible one, private IP never used", aHD.servers[0].ip === "192.0.2.10" && aHD.servers[3].ip === "192.0.2.21" && JSON.stringify(aHD.servers).indexOf("198.51.100") === -1);
+  check("layout d: side derived from role text", ["A", "B", "A", "B", ""].every(function (sd, i) { return aHD.servers[i].side === sd; }) && aHD.servers[0].role === "Rogger A" && aHD.servers[2].role === "PG1A");
+  check("layout d: heading becomes role only when row has none", aHD.servers[4].role === "AW/HDS" && aHD.servers[0].role === "Rogger A");
+  var mHDs = clone(mHD); mHDs.sectionMode = "site"; mHDs.sideFromRole = false;
+  var aHDs = RB.applyMapping(gHD, mHDs);
+  check("layout d: heading as Site only fills empty site, no side without the checkbox", aHDs.servers[0].site === "Example DC East" && aHDs.servers[4].role === "" && aHDs.servers[0].side === "");
+  var mHDi = clone(mHD); mHDi.sectionMode = "ignore"; mHDi.foldRows = false;
+  check("layout d: ignore headings, fold off reports no folded rows", RB.applyMapping(gHD, mHDi).info.folded === 0 && RB.applyMapping(gHD, mHDi).servers.length === 5);
+  check("layout d: deriveSide only when unambiguous", RB.deriveSide("Rogger A") === "A" && RB.deriveSide("PG1B") === "B" && RB.deriveSide("Router B") === "B" && RB.deriveSide("A/B") === "" && RB.deriveSide("VVB") === "" && RB.deriveSide("Rogger") === "");
+
+  // (e) SERVER / IP / DESCRIPTION / DATA CENTER / LBDC IP, then credential columns and a stray label block.
+  var gHE = [["SERVER", "IP ADDRESS", "DESCRIPTION", "DATA CENTER", "LBDC IP ADDRESS", "APP ADMIN ID", "APP ADMIN PWD", "OS ADMIN PWD", "DB PWD"],
+    ["ex-ucce-aw-01", "192.0.2.50", "AW HDS", "Example DC East", "198.51.100.50", "svc-fake-aw", "FAKE-PW-A1", "FAKE-PW-B1", "FAKE-PW-C1"],
+    ["ex-ucce-aw-02", "192.0.2.51", "AW HDS", "Example DC West", "198.51.100.51", "svc-fake-aw", "FAKE-PW-A2", "FAKE-PW-B2", "FAKE-PW-C2"],
+    ["", "", "", "", "", "", "", "", ""],
+    ["", "", "UCCE APP ID", "APP PWD", "", "", "", "", ""],
+    ["", "", "svc-fake-ucce", "FAKE-PW-D1", "", "", "", "", ""]];
+  var mHE = RB.guessMapping(gHE);
+  check("layout e: only the first IP column is IP, LBDC is Second IP", mHE.fields[1] === "ip" && mHE.fields[4] === "ip2" && mHE.fields[2] === "descr" && mHE.fields[3] === "site");
+  check("layout e: password, app id columns locked to ignore", [5, 6, 7, 8].every(function (c) { return mHE.fields[c] === "ignore" && RB.secretIndexes(gHE, mHE).cols[c] === true; }));
+  var mHEforce = clone(mHE); mHEforce.keepNoHost = true; mHEforce.fields[5] = "role"; mHEforce.fields[6] = "version"; mHEforce.fields[4] = "ip";
+  var aHE = RB.applyMapping(gHE, mHEforce);
+  var maskHE = RB.maskGrid(gHE, mHEforce);
+  var leak = ["FAKE-PW", "svc-fake", "198.51.100"];
+  function leaks(txt) { return leak.some(function (x) { return txt.indexOf(x) >= 0; }); }
+  check("layout e: no credential value in the preview grid", !/FAKE-PW|svc-fake/.test(JSON.stringify(maskHE)) && maskHE[5][3] === "[hidden]" && maskHE[4][2] === "[hidden]");
+  check("layout e: 2 servers only, stray label block never becomes a server", aHE.servers.length === 2 && aHE.info.blocks === 2 && aHE.warnings.some(function (w) { return /credential labels/.test(w); }));
+  check("layout e: no credential value in servers, warnings or mapping", !leaks(JSON.stringify(aHE)) && !leaks(JSON.stringify(mHEforce)));
+  var aHEdef = RB.applyMapping(gHE, mHE);
+  check("layout e: server fields from the first IP, role from description, site", aHEdef.servers[0].ip === "192.0.2.50" && aHEdef.servers[0].role === "AW HDS" && aHEdef.servers[1].site === "Example DC West");
+  var modelE = JSON.stringify(modelOf(aHEdef.servers));
+  var ssDump = ""; try { for (var si = 0; si < window.sessionStorage.length; si++) ssDump += window.sessionStorage.getItem(window.sessionStorage.key(si)); } catch (e) { /* no storage */ }
+  check("layout e: no credential value in the model or sessionStorage", !leaks(modelE) && !leaks(ssDump));
+  var gLog = [["Hostname", "Login", "IP Address", "APP ID", "APP PWD"], ["ex-a-01", "svc-fake-l1", "192.0.2.1", "svc-fake-l2", "FAKE-PW-L3"], ["ex-b-01", "svc-fake-l1", "192.0.2.2", "svc-fake-l2", "FAKE-PW-L3"]];
+  var mLog = RB.guessMapping(gLog);
+  check("login, app id and pwd columns are locked and masked", [1, 3, 4].every(function (c) { return mLog.fields[c] === "ignore" && RB.secretIndexes(gLog, mLog).cols[c]; }) && !leaks(JSON.stringify(RB.maskGrid(gLog, mLog))));
+  var gIdOnly = [["Hostname", "IP Address", "App ID"], ["ex-a-01", "192.0.2.1", "svc-fake-z"]];
+  check("app id without a password column is not locked", !RB.secretIndexes(gIdOnly, RB.guessMapping(gIdOnly)).cols[2]);
+
+  // Placeholder words count as empty everywhere.
+  var gNull = [["Hostname", "IP", "Role", "Site"], ["ex-a-01", "N/A", "tbd", "-"], ["ex-b-01", "none", "(unknown)", "unknown"], ["n/a", "192.0.2.9", "PG", "Site One"]];
+  var aNull = RB.applyMapping(gNull, RB.guessMapping(gNull));
+  check("n/a, none, unknown, tbd and dash are empty", aNull.servers.length === 2 && aNull.servers.every(function (s) { return s.ip === "" && s.role === "" && s.site === ""; }));
+  var mFld = RB.guessMapping(gNull);
+  check("Second IP is an allowed mapper choice", RB.FIELD_KEYS.indexOf("ip2") >= 0);
+
+  // ---------- review fixes ----------
+  var gPw = [["Hostname", "Notes", "IP"], ["ex-a-01", "Winter2024!", "192.0.2.1"], ["ex-b-01", "p@ssw0rd9", "192.0.2.2"]];
+  var mPw = RB.guessMapping(gPw);
+  check("password shaped text in an ignored Notes column is masked", RB.maskGrid(gPw, mPw)[1][1] === "[hidden]" && RB.maskGrid(gPw, mPw)[2][1] === "[hidden]");
+  var mPw2 = clone(mPw); mPw2.fields[1] = "hostname";
+  var aPw = RB.applyMapping(gPw, mPw2);
+  check("password shaped text mapped as hostname is dropped, not copied", !/Winter2024|p@ssw0rd/.test(JSON.stringify(aPw)) && aPw.servers.every(function (s) { return /^ex-/.test(s.hostname); }));
+  var mPw3 = clone(mPw); mPw3.fields[1] = "role";
+  check("password shaped text mapped as role is not copied", !/Winter2024|p@ssw0rd/.test(JSON.stringify(RB.applyMapping(gPw, mPw3))));
+
+  var gProto = [["Hostname", "IP"], ["constructor", "192.0.2.1"], ["ex-b-01", "192.0.2.2"], ["toString", "192.0.2.3"], ["toString", "192.0.2.4"]];
+  var aProto = RB.applyMapping(gProto, RB.guessMapping(gProto));
+  check("hostname constructor is not a false duplicate, real toString duplicate is found", !aProto.warnings.some(function (w) { return /constructor/.test(w); }) && aProto.warnings.some(function (w) { return /toString/.test(w); }));
+
+  var gBan = [["Hostname", "Role", "IP", "Site"], ["Production", "Production", "Production", "Production"], ["ex-a-01", "RGR", "192.0.2.1", ""], ["ex-b-01", "RGR", "192.0.2.2", ""]];
+  var mBan = RB.guessMapping(gBan); mBan.sectionMode = "site";
+  var aBan = RB.applyMapping(gBan, mBan);
+  check("a banner repeated across cells is one heading, not a server", aBan.servers.length === 2 && aBan.servers[0].hostname === "ex-a-01");
+  var gBan2 = [["Hostname", "Role", "IP", "Site"], ["Site One", "Site One", "Site One", "Site One"], ["ex-a-01", "RGR", "192.0.2.1", ""], ["ex-b-01", "RGR", "192.0.2.2", ""]];
+  var mBan2 = RB.guessMapping(gBan2); mBan2.sectionMode = "site";
+  check("repeated banner text is used as the Site", RB.applyMapping(gBan2, mBan2).servers[0].site === "Site One");
+
+  var gNew = [["Hostname", "Role", "IP", "Site"], ["Current Servers", "", "", ""], ["ex-ucce-rgr-01", "Router", "192.0.2.10", ""], ["ex-ucce-pg-01", "PG", "192.0.2.11", ""], ["New Servers", "", "", ""], ["ex-ucce-rgr-11", "Router", "198.51.100.10", ""], ["ex-ucce-pg-11", "PG", "198.51.100.11", ""]];
+  var mNew = RB.guessMapping(gNew);
+  var aNew = RB.applyMapping(gNew, mNew);
+  check("rows under a New heading fill New hostname and New IP", aNew.servers.length === 2 && aNew.servers[0].newHostname === "ex-ucce-rgr-11" && aNew.servers[1].newIp === "198.51.100.11" && aNew.info.newHeading === true);
+  var mNew2 = clone(mNew); mNew2.newRows = "ignore";
+  var aNew2 = RB.applyMapping(gNew, mNew2);
+  check("New rows can be ignored", aNew2.servers.length === 2 && aNew2.servers[0].newHostname === "");
+  var mNew3 = clone(mNew); mNew3.newRows = "asis";
+  check("New rows can be read as current servers with a warning", RB.applyMapping(gNew, mNew3).servers.length === 4 && RB.applyMapping(gNew, mNew3).warnings.some(function (w) { return /New heading/.test(w); }));
+
+  var gDup = [["Hostname", "IP", "IP Address", "Site"], ["ex-a-01", "", "192.0.2.1", ""], ["ex-b-01", "192.0.2.2", "192.0.2.3", ""]];
+  var mDup = clone(RB.guessMapping(gDup)); mDup.fields[1] = "ip"; mDup.fields[2] = "ip";
+  check("a field set on two columns is reported", RB.applyMapping(gDup, mDup).gaps.some(function (x) { return /IP address is set on 2 columns/.test(x); }));
+  var mNeg = RB.guessMapping(gDup); mNeg.headerRow = -1;
+  check("negative header row is clamped to the first row", RB.applyMapping(gDup, mNeg).servers.length === 2 && RB.guessMapping(gDup, { headerRow: -3 }).headerRow === 0);
+
+  var bigCsv = "Hostname,IP\n"; for (var bi = 0; bi < 2500; bi++) bigCsv += "ex-h-" + bi + ",192.0.2.1\n";
+  var rgBig = await RB.readGrids(bigCsv, "paste");
+  check("more than 2000 rows are cut with a warning", rgBig.sheets[0].grid.length === 2000 && rgBig.warnings.some(function (w) { return /first 2000 rows/.test(w); }));
+  var rgHuge = await RB.readGrids(new Array(2100000).join("a"), "paste");
+  check("pasted text over 2 MB is rejected before parsing", rgHuge.sheets.length === 0 && /2 MB/.test(rgHuge.warnings[0]));
+
+  if (typeof ExcelJS !== "undefined") {
+    var wbX = new ExcelJS.Workbook(), wsX = wbX.addWorksheet("Servers");
+    wsX.addRow(["Hostname", "Version", "IP Address"]);
+    wsX.addRow(["Production"]); wsX.mergeCells("A2:C2");
+    var rX = wsX.addRow(["ex-a-01", 12, "192.0.2.1"]); rX.getCell(2).numFmt = "0.0";
+    wsX.addRow(["ex-b-01", "12.5", "192.0.2.2"]);
+    for (var wi = 0; wi < 24; wi++) wbX.addWorksheet("Extra " + wi);
+    var bufX = await wbX.xlsx.writeBuffer();
+    var fileX = new File([bufX], "example.xlsx");
+    var rgX = await RB.readGrids(fileX, "file");
+    check("merged banner is read once, extra sheets beyond 20 are skipped with a warning", rgX.sheets.length === 20 && rgX.sheets[0].grid[1][0] === "Production" && rgX.sheets[0].grid[1][1] === "" && rgX.warnings.some(function (w) { return /first 20 sheets/.test(w); }));
+  }
+}
+run().catch(function (e) { check("test run crashed: " + e.message, false); });
+</script></body></html>

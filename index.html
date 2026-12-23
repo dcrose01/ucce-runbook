@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UCCE Upgrade Runbook Builder</title>
+<meta name="description" content="Build a UCCE upgrade runbook (Word) and step tracker (Excel) in your browser. Nothing is uploaded.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the form</a>
+<header class="site-header">
+  <div class="wrap">
+    <h1>UCCE Upgrade Runbook Builder</h1>
+    <p class="lead">Fill in the form or upload a server worksheet. The page builds a Word runbook and an Excel step tracker for you.</p>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div id="fatal" class="alert alert-error" role="alert" hidden></div>
+  <noscript><div class="alert alert-error">This page needs JavaScript.</div></noscript>
+
+  <section class="note" aria-labelledby="how-h">
+    <h2 id="how-h">How this works</h2>
+    <p>Everything runs in your browser. Nothing is uploaded and customer data never leaves this page. The runbook content comes from <code>data/runbook.json</code>. Anything you leave blank stays as a red <span class="ph">&lt;Placeholder&gt;</span> and is listed under Open items.</p>
+  </section>
+
+  <form id="form" novalidate autocomplete="off">
+
+    <fieldset>
+      <legend>1. Customer and versions</legend>
+      <div class="grid">
+        <div class="field"><label for="customer">Customer name</label><input id="customer" name="customer" type="text"></div>
+        <div class="field"><label for="current">Current version</label><input id="current" name="current" type="text" aria-describedby="ver-help"></div>
+        <div class="field"><label for="target">Target version</label><input id="target" name="target" type="text" aria-describedby="ver-help"></div>
+      </div>
+      <p id="ver-help" class="help">Type versions exactly as you want them printed. Blank stays a placeholder.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>2. Upgrade type, components and integrations</legend>
+      <fieldset class="inner"><legend>Upgrade type</legend><div id="upgradeTypes" class="choices"></div></fieldset>
+      <fieldset class="inner"><legend>Components in scope</legend><div class="choices"><label class="choice"><input type="checkbox" id="compAll"> <strong>Select all</strong></label></div><div id="components" class="choices"></div><p class="help">If none are ticked, rows that are specific to a component are left out of the runbook.</p></fieldset>
+      <fieldset class="inner"><legend>Integrations</legend><div id="integrations" class="choices"></div></fieldset>
+    </fieldset>
+
+    <fieldset>
+      <legend>3. Servers</legend>
+      <fieldset class="inner"><legend>How do you want to enter servers?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="serverMode" value="upload" checked> Upload a worksheet</label>
+          <label class="choice"><input type="radio" name="serverMode" value="paste"> Paste from Excel</label>
+          <label class="choice"><input type="radio" name="serverMode" value="table"> Edit the table</label>
+          <label class="choice"><input type="radio" name="serverMode" value="none"> Leave as placeholders</label>
+        </div>
+      </fieldset>
+
+      <div id="panel-upload" class="panel">
+        <p class="alert alert-warn cred-warn">Remove password and credential sheets or columns before uploading. This page never sends your file anywhere, but live credentials should not be loaded into any tool.</p>
+        <div class="field"><label for="file">Customer server worksheet (.xlsx or .csv)</label>
+        <input id="file" type="file" accept=".xlsx,.csv,.xls" aria-describedby="file-help"></div>
+        <p id="file-help" class="help">Parsed in your browser only. You check how it was read before anything is used. Legacy .xls is not supported: save as .xlsx or .csv. Do not include passwords, keys or SNMP strings.</p>
+      </div>
+      <div id="panel-paste" class="panel" hidden>
+        <p class="alert alert-warn cred-warn">Remove password and credential sheets or columns before uploading. This page never sends your file anywhere, but live credentials should not be loaded into any tool.</p>
+        <div class="field"><label for="pasteText">Paste cells copied from Excel</label>
+        <textarea id="pasteText" rows="8" maxlength="2000000" spellcheck="false" aria-describedby="paste-help"></textarea></div>
+        <p id="paste-help" class="help">Include the header row or the label column. Tab or comma separated text works, up to 2 MB. Do not include passwords, keys or SNMP strings.</p>
+        <p><button type="button" id="readPaste" class="btn secondary">Read pasted cells</button></p>
+      </div>
+      <div id="parseMsg" tabindex="-1" aria-live="polite"></div>
+
+      <section id="mapper" class="mapper" aria-labelledby="mapper-h" hidden>
+        <h3 id="mapper-h" tabindex="-1">Check how I read your worksheet</h3>
+        <p class="map-intro">Automatic guesses can be wrong because every worksheet is different. Check the choices, change any dropdown, then press Use these servers.</p>
+        <p id="mapLow" class="alert alert-warn" hidden>The automatic guess is uncertain for this sheet. Check every dropdown carefully.</p>
+        <a href="#mapPreviewH" id="mapSkip" class="skip">Skip to preview and Use these servers</a>
+        <p id="mapNotList" class="alert alert-warn" hidden></p>
+        <div class="grid">
+          <div class="field map-sheet" id="mapSheetField" hidden><label for="mapSheet">Sheet</label><select id="mapSheet"></select></div>
+          <fieldset class="inner"><legend>Layout</legend>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="mapLayout" value="rows" checked> Servers are in rows</label>
+              <label class="choice"><input type="radio" name="mapLayout" value="cols"> Servers are in columns</label>
+            </div>
+          </fieldset>
+          <div class="field"><label for="mapHeader" id="mapHeaderLabel">Header row number</label><input id="mapHeader" type="number" min="1" step="1" inputmode="numeric" aria-describedby="mapHeaderHelp"><span id="mapHeaderHelp" class="help">Count like Excel: 1 is the first row. Press Enter or Tab to apply.</span></div>
+        </div>
+        <fieldset class="inner"><legend id="mapColsLegend">What each column holds</legend>
+          <div id="mapCols" class="map-cols"></div>
+        </fieldset>
+        <fieldset class="inner" id="mapSectionField"><legend>Rows with text in only one cell are section headings</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="mapSection" value="ignore" checked> Ignore them</label>
+            <label class="choice"><input type="radio" name="mapSection" value="site"> Use as Site</label>
+            <label class="choice"><input type="radio" name="mapSection" value="role" aria-describedby="mapRoleHelp"> Use as Role group</label>
+          </div>
+          <p class="help" id="mapRoleHelp">Role group: the heading becomes the role for rows that have no role of their own.</p>
+          <p class="help" id="mapSectionHelp">Headings that name an ESXi host or a state such as Current Servers are ignored by default.</p>
+        </fieldset>
+        <fieldset class="inner" id="mapOptsField"><legend>Rows with missing values</legend>
+          <div class="choices">
+            <label class="choice"><input type="checkbox" id="mapKeep"> Keep rows that have a role but no hostname</label>
+            <label class="choice"><input type="checkbox" id="mapFold"> Rows with no hostname but an IP belong to the server above</label>
+            <label class="choice"><input type="checkbox" id="mapSideRole"> Side from Role text (a trailing A or B, for example Rogger A or PG1B)</label>
+          </div>
+          <p class="help">Kept rows leave hostname and IP empty, so they show as red placeholders. Words such as n/a, none, unknown, tbd and a dash count as empty.</p>
+        </fieldset>
+        <fieldset class="inner" id="mapNewField" hidden><legend>Rows under a New or Proposed heading</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="mapNew" value="fold" checked> Use them as New hostname and New IP of the matching server</label>
+            <label class="choice"><input type="radio" name="mapNew" value="ignore"> Ignore them</label>
+            <label class="choice"><input type="radio" name="mapNew" value="asis"> Read them as more current servers</label>
+          </div>
+        </fieldset>
+        <p id="mapNote" class="help"></p>
+        <h4 id="mapPreviewH" tabindex="-1">Preview of the first 8 rows as read</h4>
+        <div class="table-wrap" role="region" aria-labelledby="mapPreviewH" tabindex="0">
+          <table id="mapPreview" class="data preview"><caption class="sr">Preview of the first rows with the current choices. Secret looking values show as hidden.</caption><thead></thead><tbody></tbody></table>
+        </div>
+        <p id="mapLive" class="sr" role="status" aria-live="polite"></p>
+        <p><button type="button" id="mapUse" class="btn primary" aria-describedby="mapUseMsg">Use these servers</button></p>
+        <div id="mapUseMsg" tabindex="-1" aria-live="assertive"></div>
+      </section>
+      <p id="noneNote" class="alert alert-warn" hidden>Servers will be ignored. Placeholders will be used in the server inventory.</p>
+
+      <div id="panel-table" class="panel" hidden>
+        <p class="help">Edit cells directly. Blank cells become placeholders in the runbook. <span id="newColsHelp">The New hostname and New IP columns are used for new build and mixed upgrades.</span></p>
+        <div class="table-wrap" role="region" aria-label="Server table" tabindex="0">
+          <table id="serverTable" class="data">
+            <caption class="sr">Servers</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">Role</th><th scope="col">Hostname</th><th scope="col">FQDN</th><th scope="col">IP</th><th scope="col">Site</th><th scope="col">Side</th><th scope="col">Version</th><th scope="col" class="col-new">New hostname</th><th scope="col" class="col-new">New IP</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="tableLive" class="sr" role="status" aria-live="polite"></p>
+        <p><button type="button" id="addRow" class="btn secondary">Add server</button> <button type="button" id="clearRows" class="btn secondary">Remove all servers</button></p>
+      </div>
+      <p id="panel-none" class="help" hidden>The server inventory will use placeholders.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>4. Optional details</legend>
+      <div class="grid">
+        <div class="field"><label for="window">Maintenance window</label><input id="window" type="text"></div>
+        <div class="field"><label for="approver">Change approver</label><input id="approver" type="text"></div>
+        <div class="field"><label for="rollbackOwner">Rollback owner</label><input id="rollbackOwner" type="text"></div>
+        <div class="field"><label for="testNumbers">Test numbers</label><input id="testNumbers" type="text"></div>
+        <div class="field"><label for="domain">Domain</label><input id="domain" type="text" aria-describedby="dom-help"><span id="dom-help" class="help">Used to build FQDNs, for example example.test.</span></div>
+        <div class="field"><label for="sideASite">Side A site name</label><input id="sideASite" type="text"></div>
+        <div class="field"><label for="sideBSite">Side B site name</label><input id="sideBSite" type="text"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>5. Output</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="outputFormat" value="both" checked> Word and Excel</label>
+        <label class="choice"><input type="radio" name="outputFormat" value="word"> Word only</label>
+        <label class="choice"><input type="radio" name="outputFormat" value="excel"> Excel only</label>
+      </div>
+    </fieldset>
+
+    <section class="open" aria-labelledby="open-h">
+      <h2 id="open-h">Open items preview</h2>
+      <p class="help">These stay as red placeholders until you fill them in.</p>
+      <ul id="openList"></ul>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="generate" class="btn primary" disabled>Generate and download</button>
+      <button type="button" id="sample" class="btn secondary">Load sample data</button>
+      <button type="button" id="clear" class="btn secondary">Clear</button>
+    </div>
+    <p class="help">Your entries stay in this browser tab, so a refresh does not erase them. They are removed when you close the tab or choose Clear. Nothing is sent anywhere.</p>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </form>
+</main>
+
+<footer class="site-footer"><div class="wrap">Runbook data version: <span id="dataVersion">loading</span>. No tracking. Libraries: ExcelJS 4.4.0 and docx 8.5.0.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="js/model.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/docx-export.js"></script>
+<script src="js/xlsx-export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

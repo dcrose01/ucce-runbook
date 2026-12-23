@@ -1,0 +1,1563 @@
+{
+  "version": "1.0.0",
+  "title": "UCCE Upgrade Runbook",
+  "upgradeTypes": [
+    {
+      "id": "in_place",
+      "label": "In place"
+    },
+    {
+      "id": "new_build",
+      "label": "New build alongside the old one"
+    },
+    {
+      "id": "mixed",
+      "label": "Mixed"
+    }
+  ],
+  "components": [
+    {
+      "id": "rgr",
+      "label": "Router and Logger (RGR)",
+      "group": "UCCE or ICM core"
+    },
+    {
+      "id": "awhds",
+      "label": "AW and HDS",
+      "group": "UCCE or ICM core"
+    },
+    {
+      "id": "pg",
+      "label": "Peripheral Gateway (PG)",
+      "group": "UCCE or ICM core"
+    },
+    {
+      "id": "cvp",
+      "label": "CVP",
+      "group": "Voice and IVR"
+    },
+    {
+      "id": "vvb",
+      "label": "VVB",
+      "group": "Voice and IVR"
+    },
+    {
+      "id": "ids",
+      "label": "IDS and SSO",
+      "group": "Voice and IVR"
+    },
+    {
+      "id": "livedata",
+      "label": "Live Data",
+      "group": "Voice and IVR"
+    },
+    {
+      "id": "finesse",
+      "label": "Finesse",
+      "group": "Agent desktop and reporting"
+    },
+    {
+      "id": "cuic",
+      "label": "CUIC",
+      "group": "Agent desktop and reporting"
+    },
+    {
+      "id": "socialminer",
+      "label": "Social Miner",
+      "group": "Agent desktop and reporting"
+    },
+    {
+      "id": "cucm",
+      "label": "CUCM",
+      "group": "Telephony and platform"
+    },
+    {
+      "id": "cube",
+      "label": "CUBE",
+      "group": "Telephony and platform"
+    },
+    {
+      "id": "esxi",
+      "label": "ESXi and hardware",
+      "group": "Telephony and platform"
+    },
+    {
+      "id": "cloud",
+      "label": "Cloud Connect or Webex Contact Center",
+      "group": "Cloud"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "crm",
+      "label": "CRM or EHR gadget"
+    },
+    {
+      "id": "recording",
+      "label": "Recording"
+    },
+    {
+      "id": "dialer",
+      "label": "Dialer"
+    },
+    {
+      "id": "sbc",
+      "label": "SBC or CUBE"
+    }
+  ],
+  "tokens": {
+    "<Window>": "window",
+    "<Approver>": "approver",
+    "<Rollback Owner>": "rollbackOwner",
+    "<Test Numbers>": "testNumbers",
+    "<Customer Name>": "customer",
+    "<Side A site>": "sideALabel",
+    "<Side B site>": "sideBLabel",
+    "<Current Version>": "current",
+    "<Target Version>": "target"
+  },
+  "openItems": [
+    {
+      "id": "window",
+      "item": "Maintenance window and approver",
+      "value": "<Window>, <Approver>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": [
+        "window",
+        "approver"
+      ]
+    },
+    {
+      "id": "cust",
+      "item": "Customer name",
+      "value": "<Customer Name>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": [
+        "customer"
+      ]
+    },
+    {
+      "id": "path",
+      "item": "Upgrade path <Current Version> to <Target Version> and component compatibility",
+      "value": "VERIFY in Cisco docs",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": []
+    },
+    {
+      "id": "snap",
+      "item": "Snapshot and backup method, and retention",
+      "value": "<Snapshot Retention>",
+      "owner": "<Owner>",
+      "when": {
+        "upgradeType": [
+          "in_place",
+          "mixed"
+        ]
+      },
+      "resolvedBy": []
+    },
+    {
+      "id": "ipplan",
+      "item": "New build IP plan: new hostname, new IP, new FQDN for each server",
+      "value": "<New Hostname>, <New IP>",
+      "owner": "<Owner>",
+      "when": {
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      },
+      "resolvedBy": []
+    },
+    {
+      "id": "cert",
+      "item": "Certificate type (CA signed, self signed, not sure) and issuer",
+      "value": "<Certificate Type>",
+      "owner": "<Owner>",
+      "when": {
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      },
+      "resolvedBy": []
+    },
+    {
+      "id": "sides",
+      "item": "Which site is side A and which is side B",
+      "value": "<Side A site>, <Side B site>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": [
+        "sideASite",
+        "sideBSite"
+      ]
+    },
+    {
+      "id": "tests",
+      "item": "Test numbers and test scripts",
+      "value": "<Test Numbers>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": [
+        "testNumbers"
+      ]
+    },
+    {
+      "id": "rb",
+      "item": "Rollback limit and rollback owner",
+      "value": "<Rollback Limit>, <Rollback Owner>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": [
+        "rollbackOwner"
+      ]
+    },
+    {
+      "id": "conn",
+      "item": "Connected systems that reference the servers (CRM or EHR gadget, recording, dialer, SBC or CUBE)",
+      "value": "<Connected Systems>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": []
+    },
+    {
+      "id": "esxi",
+      "item": "ESXi hosts, virtual host details, DNS, NTP, firewall ports",
+      "value": "<ESXi Details>",
+      "owner": "<Owner>",
+      "when": null,
+      "resolvedBy": []
+    },
+    {
+      "id": "cloud",
+      "item": "Cloud Connect or Webex Contact Center requirements",
+      "value": "VERIFY in Cisco docs",
+      "owner": "<Owner>",
+      "when": {
+        "components": [
+          "cloud"
+        ],
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      },
+      "resolvedBy": []
+    }
+  ],
+  "sections": [
+    {
+      "num": 3,
+      "title": "Prerequisites",
+      "when": null,
+      "rows": [
+        {
+          "action": "Confirm the upgrade path from <Current Version> to <Target Version> for each component",
+          "check": "Cisco compatibility and upgrade docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Confirm licenses for the target version",
+          "check": "License check",
+          "expected": "VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Download target ISOs and patches",
+          "check": "Checksums compared to published values",
+          "expected": "VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Confirm Windows Server and SQL versions are supported by the target",
+          "check": "Cisco compatibility matrix",
+          "expected": "VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Confirm admin accounts and remote access for every server",
+          "check": "Login to each server",
+          "expected": "All logins work",
+          "when": null
+        },
+        {
+          "action": "Confirm ESXi datastore space for snapshots",
+          "check": "Host resource review",
+          "expected": "Space covers snapshots for all servers",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm ESXi host capacity for the new servers (CPU, memory, disk, network)",
+          "check": "Host resource review. Sizing: VERIFY in Cisco docs",
+          "expected": "Capacity covers all new servers",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm the IP plan: new hostnames, new IPs, new FQDNs, DNS entries, firewall rules",
+          "check": "IP plan review with <Owner>",
+          "expected": "Plan approved by <Approver>",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm the certificate type and who issues certificates: <Certificate Type>",
+          "check": "Certificate plan review",
+          "expected": "Plan approved by <Approver>",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm backup and snapshot plan",
+          "check": "Plan review",
+          "expected": "Approved by <Approver>",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm backup plan for the old servers, kept unchanged for rollback",
+          "check": "Plan review",
+          "expected": "Approved by <Approver>",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm Cloud Connect or Webex Contact Center prerequisites",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "STOP: any item not ready halts the project. Fix the item and repeat this phase.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 4,
+      "title": "Freeze and communication",
+      "when": null,
+      "rows": [
+        {
+          "action": "Start change freeze at <Freeze Start>",
+          "check": "Change calendar",
+          "expected": "Freeze in effect",
+          "when": null
+        },
+        {
+          "action": "Notify agents, supervisors, and customer owners on <Notice Date>",
+          "check": "Notice sent",
+          "expected": "Notice sent and acknowledged",
+          "when": null
+        },
+        {
+          "action": "Open the cutover bridge: <Bridge Details>",
+          "check": "Bridge live",
+          "expected": "All owners present",
+          "when": null
+        },
+        {
+          "action": "Name the rollback owner: <Rollback Owner>",
+          "check": "Named in change record",
+          "expected": "Named",
+          "when": null
+        }
+      ],
+      "stop": "STOP: no approved change or no named rollback owner halts the cutover.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 5,
+      "title": "Pre-checks",
+      "when": null,
+      "rows": [
+        {
+          "action": "Check services on every server in the inventory",
+          "check": "Service status on each server",
+          "expected": "All expected services running",
+          "when": null
+        },
+        {
+          "action": "Check replication between the two sides (AW/HDS, loggers)",
+          "check": "Product tools: VERIFY in Cisco docs",
+          "expected": "Replication healthy",
+          "when": {
+            "components": [
+              "rgr",
+              "awhds"
+            ]
+          }
+        },
+        {
+          "action": "Check database sizes and disk space",
+          "check": "Per server",
+          "expected": "Within design limits. Limits: VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Check DNS forward and reverse lookups for the current servers",
+          "check": "Lookup each hostname",
+          "expected": "Names and IPs resolve correctly",
+          "when": null
+        },
+        {
+          "action": "Check DNS for the new hostnames: records created, not yet in use",
+          "check": "Lookup each new hostname",
+          "expected": "New names resolve to the planned IPs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Check NTP sync",
+          "check": "Time status on each server",
+          "expected": "All in sync",
+          "when": null
+        },
+        {
+          "action": "Check certificate expiry on every server",
+          "check": "Certificate status on each server",
+          "expected": "No certificate expires before the work ends. Limits: VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Export current configuration: Finesse (reason codes, wrap-ups, phone books, workflows, layouts), CVP, CUIC",
+          "check": "Export files saved to <Storage Location>",
+          "expected": "Exports present and open correctly",
+          "when": null
+        },
+        {
+          "action": "Record baseline: agent counts, call rates, report counts",
+          "check": "Real time and historical reports",
+          "expected": "Baseline recorded",
+          "when": null
+        },
+        {
+          "action": "Check Cloud Connect or Webex Contact Center health and connection",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "STOP: any failed pre-check halts the project. Fix and repeat the check.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 6,
+      "title": "Prepare or build",
+      "when": null,
+      "rows": [
+        {
+          "action": "Take VM snapshots and backups of every server in scope. Retention: <Snapshot Retention>",
+          "check": "Snapshot list and backup logs. Method: VERIFY in Cisco docs",
+          "expected": "Snapshot and backup exist for each server",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Document the restore path for each server (snapshot restore or backup restore)",
+          "check": "Review with <Rollback Owner>",
+          "expected": "Documented. Product support for snapshot restore: VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Stage target ISOs and patches on each server",
+          "check": "Checksums compared to published values",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Install required pre-upgrade patches or COP files",
+          "check": "Version check",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Pause third-party software on Windows servers (antivirus, monitoring agents) where required",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "Paused on each Windows server",
+          "when": {
+            "components": [
+              "rgr",
+              "awhds",
+              "pg",
+              "cvp",
+              "vvb",
+              "ids",
+              "livedata"
+            ],
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm Windows Server and SQL prerequisites are met",
+          "check": "Per server",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "rgr",
+              "awhds",
+              "pg",
+              "cvp",
+              "vvb",
+              "ids",
+              "livedata"
+            ],
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm VM resource or OVA changes the target requires",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "Applied or not needed",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm ESXi and firmware work needed before the upgrade",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "esxi"
+            ],
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Prepare Cloud Connect or Webex Contact Center steps for this phase",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Create the new VMs for each server in scope from the target OVA or ISO",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "New VMs exist with the planned resources. Sizing: VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Set the new hostnames and new IPs from the IP plan",
+          "check": "IP plan review",
+          "expected": "Each new server matches the plan",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Create DNS records for the new hostnames",
+          "check": "Lookup each new hostname",
+          "expected": "Records resolve to the planned IPs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Open firewall rules for the new servers",
+          "check": "Port list: VERIFY in Cisco docs",
+          "expected": "Required ports open",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Install the target version on each new server in the documented order",
+          "check": "Order and procedure: VERIFY in Cisco docs",
+          "expected": "Each install completes",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Install required patches or COP files on each new server",
+          "check": "Version check",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Check version and services on each new server",
+          "check": "Version and service status",
+          "expected": "Target version. All expected services running",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Confirm Windows Server and SQL prerequisites on the new Windows servers",
+          "check": "Per server",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "rgr",
+              "awhds",
+              "pg",
+              "cvp",
+              "vvb",
+              "ids",
+              "livedata"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Keep the old servers unchanged and take a backup of each",
+          "check": "Backup logs. Method: VERIFY in Cisco docs",
+          "expected": "Backup exists for each old server",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Prepare Cloud Connect or Webex Contact Center steps for the new servers",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "STOP: any server without a backup and restore path, or any failed build check, halts the project.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 7,
+      "title": "Compatibility and configuration",
+      "when": null,
+      "rows": [
+        {
+          "action": "Confirm connected systems support the target version: <Connected Systems>",
+          "check": "Vendor docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Update or schedule updates for connected systems",
+          "check": "Change records",
+          "expected": "Scheduled with owners",
+          "when": null
+        },
+        {
+          "action": "Re-export Finesse, CVP, and CUIC configuration after the last change",
+          "check": "Files saved to <Storage Location>",
+          "expected": "Exports present and open correctly",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Import the exported configuration into the new servers (Finesse, CVP, CUIC, ICM)",
+          "check": "Import procedure per product: VERIFY in Cisco docs",
+          "expected": "Configuration present on each new server",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Check imported items: reason codes, wrap-ups, phone books, workflows, layouts, team assignments",
+          "check": "Compare to the export",
+          "expected": "Items match the export",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ],
+            "components": [
+              "finesse",
+              "cuic",
+              "socialminer"
+            ]
+          }
+        },
+        {
+          "action": "Check CVP, VVB, and routing configuration on the new servers",
+          "check": "Compare to the current servers. Procedure: VERIFY in Cisco docs",
+          "expected": "Configuration matches the design",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ],
+            "components": [
+              "cvp",
+              "vvb",
+              "ids",
+              "livedata",
+              "rgr",
+              "awhds",
+              "pg"
+            ]
+          }
+        },
+        {
+          "action": "Install or renew certificates on the new servers: <Certificate Type>",
+          "check": "Certificate procedure: VERIFY in Cisco docs",
+          "expected": "Certificates valid and trusted by clients",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Exchange certificates between components and connected systems",
+          "check": "Certificate procedure: VERIFY in Cisco docs",
+          "expected": "Trust established. No certificate warnings",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Apply security hardening required for the target",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Point connected systems to the new servers in a test setting: <Connected Systems>",
+          "check": "Vendor docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Update Cloud Connect or Webex Contact Center settings for the target",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "STOP: any unsupported connected system or failed configuration check halts the project until it has a plan.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 8,
+      "title": "Test before cutover",
+      "when": null,
+      "rows": [
+        {
+          "action": "Place a test inbound call to <Test Numbers>",
+          "check": "Call reaches queue and agent",
+          "expected": "Routes as designed",
+          "when": null
+        },
+        {
+          "action": "Place a test outbound call",
+          "check": "Call completes",
+          "expected": "Completes",
+          "when": null
+        },
+        {
+          "action": "Log in a test agent and change states",
+          "check": "Desktop shows each state",
+          "expected": "States and reason codes correct",
+          "when": null
+        },
+        {
+          "action": "Test transfer, conference, and wrap-up",
+          "check": "Each action",
+          "expected": "Each works",
+          "when": null
+        },
+        {
+          "action": "Run real time and historical reports",
+          "check": "Reports populate",
+          "expected": "Data present",
+          "when": null
+        },
+        {
+          "action": "Run the same tests against the new servers using test numbers only",
+          "check": "Call to <Test Numbers> routed to the new servers",
+          "expected": "Each test completes on the new servers",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Test Cloud Connect or Webex Contact Center behavior",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "HOLD: go or no go. Approver <Approver> at <Time>: Go / No go. A no go returns to the failed phase.",
+      "stopKind": "HOLD"
+    },
+    {
+      "num": 9,
+      "title": "Cutover",
+      "when": null,
+      "rows": [
+        {
+          "action": "Confirm the go decision from section 8",
+          "check": "HOLD recorded",
+          "expected": "Approver and time recorded",
+          "when": null
+        },
+        {
+          "action": "Side A (<Side A site>): move traffic to side B",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "Side B carries traffic",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side A: upgrade each server in the documented order",
+          "check": "Order and procedure: VERIFY in Cisco docs",
+          "expected": "Each server completes the upgrade",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side A: check version and services on each server",
+          "check": "Version and service status",
+          "expected": "Target version. All expected services running",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side A: place a test call",
+          "check": "Call to <Test Numbers>",
+          "expected": "Call completes",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B (<Side B site>): move traffic to side A",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "Side A carries traffic",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B: upgrade each server in the documented order",
+          "check": "Order and procedure: VERIFY in Cisco docs",
+          "expected": "Each server completes the upgrade",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B: check version and services on each server",
+          "check": "Version and service status",
+          "expected": "Target version. All expected services running",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B: place a test call",
+          "check": "Call to <Test Numbers>",
+          "expected": "Call completes",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Return traffic to normal distribution across both sides",
+          "check": "Real time reports",
+          "expected": "Calls on both sides",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side A: move traffic from the old servers to the new servers in the documented order",
+          "check": "Order and procedure: VERIFY in Cisco docs",
+          "expected": "New side A servers carry traffic",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side A: check version, services, and a test call on the new servers",
+          "check": "Call to <Test Numbers>",
+          "expected": "Target version. Call completes",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B: move traffic from the old servers to the new servers in the documented order",
+          "check": "Order and procedure: VERIFY in Cisco docs",
+          "expected": "New side B servers carry traffic",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Side B: check version, services, and a test call on the new servers",
+          "check": "Call to <Test Numbers>",
+          "expected": "Target version. Call completes",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Update DNS, carrier routing, and connected systems to the new servers: <Connected Systems>",
+          "check": "Change records and lookups",
+          "expected": "Traffic and integrations use the new servers",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Keep the old servers running, unchanged, until sign off",
+          "check": "Server status",
+          "expected": "Old servers available for rollback",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Cut over Cloud Connect or Webex Contact Center components",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ]
+          }
+        }
+      ],
+      "stop": "STOP: a failed check at any step goes to section 10.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 10,
+      "title": "Rollback",
+      "when": null,
+      "rows": [
+        {
+          "action": "Decide rollback. Trigger conditions: <Rollback Triggers>",
+          "check": "Rollback owner <Rollback Owner>",
+          "expected": "Decision and time recorded",
+          "when": null
+        },
+        {
+          "action": "Move traffic to the side that is not being upgraded",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "Calls carried by that side",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Restore affected servers from snapshot or backup, in the documented order",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "Servers return to the current version",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Check services and replication on restored servers",
+          "check": "Service status",
+          "expected": "All expected services running",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Move traffic back to the old servers in the documented order",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "Old servers carry traffic",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Revert DNS, carrier routing, and connected systems to the old servers: <Connected Systems>",
+          "check": "Change records and lookups",
+          "expected": "Traffic and integrations use the old servers",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Check services and replication on the old servers",
+          "check": "Service status",
+          "expected": "All expected services running",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Power down or isolate the new servers to avoid duplicate services",
+          "check": "Procedure: VERIFY in Cisco docs",
+          "expected": "New servers do not receive traffic",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Revert Cloud Connect or Webex Contact Center changes",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Place a test call",
+          "check": "Call to <Test Numbers>",
+          "expected": "Call completes",
+          "when": null
+        },
+        {
+          "action": "Record the point of no return: <Point Of No Return>",
+          "check": "Change record. VERIFY in Cisco docs",
+          "expected": "Recorded",
+          "when": null
+        }
+      ],
+      "stop": "STOP: after rollback, run section 11 on the restored environment before closing the window.",
+      "stopKind": "STOP"
+    },
+    {
+      "num": 11,
+      "title": "Post-cutover validation",
+      "when": null,
+      "rows": [
+        {
+          "action": "Check services on all upgraded or new servers",
+          "check": "Service status",
+          "expected": "All expected services running, no new errors",
+          "when": null
+        },
+        {
+          "action": "Inbound call to queue to agent",
+          "check": "Test call",
+          "expected": "Completes",
+          "when": null
+        },
+        {
+          "action": "Transfer, conference, outbound, callback",
+          "check": "Each test",
+          "expected": "Each works",
+          "when": null
+        },
+        {
+          "action": "Agent login, states, reason codes, wrap-up, call variables, gadgets",
+          "check": "Test agent",
+          "expected": "Correct",
+          "when": null
+        },
+        {
+          "action": "Check scripts, queues, and skills",
+          "check": "Routing review",
+          "expected": "As designed",
+          "when": null
+        },
+        {
+          "action": "Check integrations: <Connected Systems>",
+          "check": "Per integration",
+          "expected": "Each works",
+          "when": null
+        },
+        {
+          "action": "Real time and historical reports populate",
+          "check": "Reports",
+          "expected": "Data present",
+          "when": null
+        },
+        {
+          "action": "Monitoring and alerts work",
+          "check": "Trigger a test alert",
+          "expected": "Alert received",
+          "when": null
+        },
+        {
+          "action": "Check certificates are valid and trusted on the new servers",
+          "check": "Client and browser checks",
+          "expected": "No certificate warnings",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Session counts and call rates against baseline",
+          "check": "Compare to the baseline from section 5",
+          "expected": "Within design limits. Limits: VERIFY in Cisco docs",
+          "when": null
+        },
+        {
+          "action": "Check Cloud Connect or Webex Contact Center end to end",
+          "check": "Cisco docs: VERIFY in Cisco docs",
+          "expected": "VERIFY in Cisco docs",
+          "when": {
+            "components": [
+              "cloud"
+            ],
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        }
+      ],
+      "stop": "HOLD: sign off. Approver <Approver> at <Time>: Accept / Roll back.",
+      "stopKind": "HOLD"
+    },
+    {
+      "num": 12,
+      "title": "Stabilization and decommission",
+      "when": null,
+      "rows": [
+        {
+          "action": "Watch period: <Watch Period>",
+          "check": "Alerts, reports, agent feedback",
+          "expected": "No new faults",
+          "when": null
+        },
+        {
+          "action": "Resolve open issues",
+          "check": "Issue list",
+          "expected": "Closed or accepted",
+          "when": null
+        },
+        {
+          "action": "Remove snapshots after approval. Retention: <Snapshot Retention>",
+          "check": "Snapshot list",
+          "expected": "Removed after approval by <Approver>",
+          "when": {
+            "upgradeType": [
+              "in_place",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Decommission old servers after approval",
+          "check": "Change record",
+          "expected": "Approved by <Approver>",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Remove old DNS records and firewall rules for the old servers",
+          "check": "Change record",
+          "expected": "Removed",
+          "when": {
+            "upgradeType": [
+              "new_build",
+              "mixed"
+            ]
+          }
+        },
+        {
+          "action": "Final sign off",
+          "check": "Sign off form",
+          "expected": "Signed by <Approver>",
+          "when": null
+        }
+      ],
+      "stop": "STOP: do not decommission before the watch period ends and sign off is recorded.",
+      "stopKind": "STOP"
+    }
+  ],
+  "risks": [
+    {
+      "risk": "Source worksheet has duplicate hostnames or IPs",
+      "impact": "Wrong server targeted",
+      "mitigation": "Confirm names and IPs before the window",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": null
+    },
+    {
+      "risk": "Worksheet versions differ from the stated current version",
+      "impact": "Wrong upgrade path",
+      "mitigation": "Confirm versions per server",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": null
+    },
+    {
+      "risk": "In place upgrade has no parallel environment",
+      "impact": "Rollback depends on snapshots and backups",
+      "mitigation": "Test the restore path before the window",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": {
+        "upgradeType": [
+          "in_place",
+          "mixed"
+        ]
+      }
+    },
+    {
+      "risk": "New build needs new IPs, DNS, firewall rules, and certificates",
+      "impact": "Delays or failed cutover if not ready",
+      "mitigation": "Approve the IP plan and certificate plan before the window",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": {
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      }
+    },
+    {
+      "risk": "Certificates not trusted between new servers and connected systems",
+      "impact": "Agents or integrations cannot connect",
+      "mitigation": "Complete certificate exchange and test before cutover",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": {
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      }
+    },
+    {
+      "risk": "Old servers decommissioned too early",
+      "impact": "No rollback path",
+      "mitigation": "Keep old servers until sign off",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": {
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      }
+    },
+    {
+      "risk": "Upgrade path <Current Version> to <Target Version> not verified",
+      "impact": "VERIFY in Cisco docs",
+      "mitigation": "VERIFY in Cisco docs",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": null
+    },
+    {
+      "risk": "Connected systems not ready for the target version",
+      "impact": "Integration outage after cutover",
+      "mitigation": "Confirm support and schedule updates",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": null
+    },
+    {
+      "risk": "Rollback limit not set",
+      "impact": "No agreed stop point",
+      "mitigation": "<Rollback Limit>",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": null
+    },
+    {
+      "risk": "Cloud Connect or Webex Contact Center requirements not verified",
+      "impact": "VERIFY in Cisco docs",
+      "mitigation": "VERIFY in Cisco docs",
+      "owner": "<Owner>",
+      "status": "Open",
+      "when": {
+        "components": [
+          "cloud"
+        ],
+        "upgradeType": [
+          "new_build",
+          "mixed"
+        ]
+      }
+    }
+  ],
+  "contacts": [
+    {
+      "role": "Change approver",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Rollback owner",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Cisco TAC case owner",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Network",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Virtualization (ESXi)",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Telephony or carrier",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    },
+    {
+      "role": "Application owner",
+      "name": "<Name>",
+      "phone": "<Phone>",
+      "email": "<Email>"
+    }
+  ]
+}
